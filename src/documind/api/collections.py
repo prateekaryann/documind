@@ -40,14 +40,10 @@ async def list_collections(
     db: AsyncSession = Depends(get_db),
     tenant: Tenant = Depends(get_current_tenant),
 ) -> CollectionListResponse:
-    result = await db.execute(
-        select(Collection).where(Collection.tenant_id == tenant.id)
-    )
+    result = await db.execute(select(Collection).where(Collection.tenant_id == tenant.id))
     collections = result.scalars().all()
     count_result = await db.execute(
-        select(func.count()).select_from(Collection).where(
-            Collection.tenant_id == tenant.id
-        )
+        select(func.count()).select_from(Collection).where(Collection.tenant_id == tenant.id)
     )
     count = count_result.scalar() or 0
     return CollectionListResponse(
@@ -63,10 +59,12 @@ async def delete_collection(
     tenant: Tenant = Depends(get_current_tenant),
 ) -> None:
     result = await db.execute(
-        delete(Collection).where(
+        delete(Collection)
+        .where(
             Collection.id == collection_id,
             Collection.tenant_id == tenant.id,
-        ).returning(Collection.id)
+        )
+        .returning(Collection.id)
     )
     if result.scalar_one_or_none() is None:
         raise CollectionNotFoundError(str(collection_id))

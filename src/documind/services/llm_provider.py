@@ -65,6 +65,7 @@ class OpenAIProvider:
                     async for line in response.aiter_lines():
                         if line.startswith("data: ") and line != "data: [DONE]":
                             import json
+
                             data = json.loads(line[6:])
                             content = data["choices"][0]["delta"].get("content", "")
                             if content:
@@ -122,7 +123,10 @@ class AnthropicProvider:
                             "provided context. Reference source documents and page numbers."
                         ),
                         "messages": [
-                            {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"}
+                            {
+                                "role": "user",
+                                "content": f"Context:\n{context}\n\nQuestion: {question}",
+                            }
                         ],
                     },
                 ) as response:
@@ -130,6 +134,7 @@ class AnthropicProvider:
                     async for line in response.aiter_lines():
                         if line.startswith("data: "):
                             import json
+
                             data = json.loads(line[6:])
                             if data.get("type") == "content_block_delta":
                                 text = data.get("delta", {}).get("text", "")

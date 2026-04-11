@@ -3,7 +3,6 @@ from typing import Any
 
 import fitz
 import structlog
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,11 +46,13 @@ def chunk_text(
                 continue
 
             if len(current_chunk) + len(paragraph) > chunk_size and current_chunk:
-                chunks.append({
-                    "content": current_chunk.strip(),
-                    "page_number": page_number,
-                    "chunk_index": chunk_index,
-                })
+                chunks.append(
+                    {
+                        "content": current_chunk.strip(),
+                        "page_number": page_number,
+                        "chunk_index": chunk_index,
+                    }
+                )
                 chunk_index += 1
                 # Keep overlap
                 words = current_chunk.split()
@@ -61,11 +62,13 @@ def chunk_text(
                 current_chunk = current_chunk + "\n\n" + paragraph if current_chunk else paragraph
 
         if current_chunk.strip():
-            chunks.append({
-                "content": current_chunk.strip(),
-                "page_number": page_number,
-                "chunk_index": chunk_index,
-            })
+            chunks.append(
+                {
+                    "content": current_chunk.strip(),
+                    "page_number": page_number,
+                    "chunk_index": chunk_index,
+                }
+            )
             chunk_index += 1
 
     return chunks
@@ -129,12 +132,14 @@ async def retrieve_relevant_chunks(
                 select(Document.filename).where(Document.id == row.document_id)
             )
             doc_name = doc_result.scalar() or "unknown"
-            relevant.append({
-                "content": row.content,
-                "page_number": row.page_number,
-                "document_name": doc_name,
-                "similarity": similarity,
-            })
+            relevant.append(
+                {
+                    "content": row.content,
+                    "page_number": row.page_number,
+                    "document_name": doc_name,
+                    "similarity": similarity,
+                }
+            )
 
     logger.info(
         "Retrieved chunks",

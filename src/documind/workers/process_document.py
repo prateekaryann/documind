@@ -23,16 +23,12 @@ async def _process(document_id: str) -> dict[str, str]:
     async with async_session_factory() as db:
         # Mark as processing
         await db.execute(
-            update(Document)
-            .where(Document.id == doc_uuid)
-            .values(status=DocumentStatus.PROCESSING)
+            update(Document).where(Document.id == doc_uuid).values(status=DocumentStatus.PROCESSING)
         )
         await db.commit()
 
         # Get document
-        result = await db.execute(
-            select(Document).where(Document.id == doc_uuid)
-        )
+        result = await db.execute(select(Document).where(Document.id == doc_uuid))
         document = result.scalar_one()
 
         try:
@@ -49,9 +45,7 @@ async def _process(document_id: str) -> dict[str, str]:
 
             # Update page count
             await db.execute(
-                update(Document)
-                .where(Document.id == doc_uuid)
-                .values(page_count=len(pages))
+                update(Document).where(Document.id == doc_uuid).values(page_count=len(pages))
             )
             await db.commit()
 

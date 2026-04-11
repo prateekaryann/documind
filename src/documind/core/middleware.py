@@ -21,9 +21,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             logger.warning("Redis unavailable, rate limiting disabled (fail-open)")
             self.redis = None
 
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.url.path in ("/health", "/docs", "/redoc", "/openapi.json"):
             return await call_next(request)
 

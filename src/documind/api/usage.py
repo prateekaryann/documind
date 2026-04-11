@@ -17,9 +17,7 @@ async def get_usage(
     tenant: Tenant = Depends(get_current_tenant),
 ) -> UsageResponse:
     collections_count = await db.execute(
-        select(func.count()).select_from(Collection).where(
-            Collection.tenant_id == tenant.id
-        )
+        select(func.count()).select_from(Collection).where(Collection.tenant_id == tenant.id)
     )
     documents_count = await db.execute(
         select(func.count())

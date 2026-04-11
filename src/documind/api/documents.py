@@ -11,7 +11,7 @@ from documind.core.exceptions import (
     UnsupportedFileTypeError,
 )
 from documind.models.collection import Collection
-from documind.models.document import Document, DocumentStatus
+from documind.models.document import Document
 from documind.models.tenant import Tenant
 from documind.schemas.document import (
     DocumentListResponse,
@@ -77,14 +77,10 @@ async def list_documents(
     if not result.scalar_one_or_none():
         raise CollectionNotFoundError(str(collection_id))
 
-    result = await db.execute(
-        select(Document).where(Document.collection_id == collection_id)
-    )
+    result = await db.execute(select(Document).where(Document.collection_id == collection_id))
     documents = result.scalars().all()
     count_result = await db.execute(
-        select(func.count()).select_from(Document).where(
-            Document.collection_id == collection_id
-        )
+        select(func.count()).select_from(Document).where(Document.collection_id == collection_id)
     )
     count = count_result.scalar() or 0
     return DocumentListResponse(
@@ -141,10 +137,12 @@ async def delete_document(
         raise CollectionNotFoundError(str(collection_id))
 
     result = await db.execute(
-        delete(Document).where(
+        delete(Document)
+        .where(
             Document.id == document_id,
             Document.collection_id == collection_id,
-        ).returning(Document.id)
+        )
+        .returning(Document.id)
     )
     if result.scalar_one_or_none() is None:
         raise DocumentNotFoundError(str(document_id))

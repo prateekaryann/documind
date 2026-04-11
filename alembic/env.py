@@ -1,19 +1,19 @@
 import asyncio
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from alembic import context
 from documind.core.config import settings
+from documind.models.api_key import ApiKey  # noqa: F401
 from documind.models.base import Base
+from documind.models.chunk import Chunk  # noqa: F401
+from documind.models.collection import Collection  # noqa: F401
+from documind.models.document import Document  # noqa: F401
 
 # Import all models so Alembic can detect them
 from documind.models.tenant import Tenant  # noqa: F401
-from documind.models.api_key import ApiKey  # noqa: F401
-from documind.models.collection import Collection  # noqa: F401
-from documind.models.document import Document  # noqa: F401
-from documind.models.chunk import Chunk  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

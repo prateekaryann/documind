@@ -29,9 +29,7 @@ async def get_current_tenant(
         return Tenant(name="admin")
 
     async with async_session_factory() as session:
-        result = await session.execute(
-            select(ApiKey).where(ApiKey.is_active.is_(True))
-        )
+        result = await session.execute(select(ApiKey).where(ApiKey.is_active.is_(True)))
         api_keys = result.scalars().all()
 
         for api_key in api_keys:

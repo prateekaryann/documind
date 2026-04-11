@@ -11,8 +11,8 @@ from documind.core.exceptions import CollectionNotFoundError
 from documind.models.collection import Collection
 from documind.models.tenant import Tenant
 from documind.schemas.ask import AskRequest
-from documind.services.rag_service import retrieve_relevant_chunks
 from documind.services.llm_provider import get_llm_provider
+from documind.services.rag_service import retrieve_relevant_chunks
 
 router = APIRouter(prefix="/v1", tags=["ask"])
 
@@ -43,12 +43,14 @@ async def _stream_response(
     if not chunks:
         yield {
             "event": "error",
-            "data": json.dumps({
-                "error": {
-                    "code": "insufficient_context",
-                    "message": "No relevant context found to answer the question",
+            "data": json.dumps(
+                {
+                    "error": {
+                        "code": "insufficient_context",
+                        "message": "No relevant context found to answer the question",
+                    }
                 }
-            }),
+            ),
         }
         return
 
@@ -59,11 +61,13 @@ async def _stream_response(
         yield {"event": "token", "data": json.dumps({"content": token})}
 
     for chunk in chunks:
-        citations.append({
-            "document": chunk["document_name"],
-            "page": chunk["page_number"],
-            "text": chunk["content"][:200],
-        })
+        citations.append(
+            {
+                "document": chunk["document_name"],
+                "page": chunk["page_number"],
+                "text": chunk["content"][:200],
+            }
+        )
 
     yield {
         "event": "citation",
