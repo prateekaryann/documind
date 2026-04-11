@@ -1,17 +1,70 @@
 # DocuMind — RAG Document Q&A API
 
-Production-grade RAG (Retrieval-Augmented Generation) API that accepts PDF uploads, processes them into chunked embeddings, and exposes an `/ask` endpoint that returns LLM-generated answers with cited sources and page numbers.
+[![CI](https://github.com/prateekaryann/documind/actions/workflows/ci.yml/badge.svg)](https://github.com/prateekaryann/documind/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.135+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
-## Tech Stack
+Production-grade **Retrieval-Augmented Generation** API. Upload PDFs, get chunked embeddings stored in pgvector, and ask questions via a streaming `/ask` endpoint that returns LLM-generated answers with page-level source citations.
 
-- **FastAPI** + Pydantic v2 — async API with auto-generated OpenAPI docs
-- **PostgreSQL** + pgvector — relational data + vector embeddings in one database
-- **Celery** + Redis — async document processing pipeline
-- **OpenAI / Anthropic** — LLM provider abstraction with streaming
-- **Cloudflare R2** — S3-compatible document storage
-- **Docker Compose** — one-command local development
+Built as a reference implementation for multi-tenant RAG services on top of a single-database (PostgreSQL + pgvector) architecture — no separate vector store required.
 
-## Quick Start
+## Why this exists
+
+Most "RAG in an afternoon" tutorials skip the parts that matter in production: auth, rate limiting, async document processing, streaming responses, source citations, multi-tenancy, and observability. DocuMind is opinionated about all of them.
+
+## Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| API framework | **FastAPI** + Pydantic v2 | Async, auto-generated OpenAPI, type-safe |
+| Primary datastore | **PostgreSQL** + [pgvector](https://github.com/pgvector/pgvector) | Relational data + vector embeddings in one DB; simpler ops than Pinecone/Weaviate |
+| Async queue | **Celery** + Redis | Battle-tested async pipeline for parse → chunk → embed → store |
+| LLM provider | **OpenAI / Anthropic** | Abstracted behind a provider interface with streaming |
+| Object storage | **Cloudflare R2** (S3-compatible) | Cheap, no egress fees |
+| Package mgmt | **uv** | Fast, reproducible, single lockfile |
+| Dev env | **Docker Compose** | One command brings up Postgres + Redis + API + worker |
+
+## Architecture
+
+```
+                           ┌─────────────────────────┐
+  ┌──────────┐   HTTP      │  FastAPI                │
+  │  Client  │ ──────────▶ │  ├─ Rate limiter (Redis)│
+  └──────────┘             │  ├─ API key auth        │
+                           │  └─ Router → Service    │
+                           └───────────┬─────────────┘
+                                       │
+                  ┌────────────────────┼────────────────────┐
+                  ▼                    ▼                    ▼
+          ┌───────────────┐   ┌────────────────┐   ┌────────────────┐
+          │  PostgreSQL   │   │  Celery worker │   │ LLM provider   │
+          │  + pgvector   │◀──│  parse→chunk   │   │ OpenAI /       │
+          │               │   │  →embed→store  │   │ Anthropic      │
+          └───────────────┘   └────────┬───────┘   └────────────────┘
+                                       │
+                                       ▼
+                             ┌──────────────────┐
+                             │  R2 / S3 storage │
+                             └──────────────────┘
+```
+
+**Request path** — `HTTP → Rate limit → Auth → Router → Service → DB/LLM/Storage`
+**Ingestion path** — `Upload → Celery task → PDF parse → Chunk → Embed → pgvector`
+**Query path** — `/ask → Retrieve top-k chunks → LLM with context → SSE stream with citations`
+
+## Key features
+
+- **Multi-tenant** — API key–scoped collections with full data isolation at the query layer
+- **Streaming responses** — Server-Sent Events for real-time Q&A
+- **Source citations** — Page-level references for every generated answer
+- **Rate limiting** — Redis-backed per-key limits with standard `X-RateLimit-*` headers
+- **Async ingestion** — Celery pipeline: `parse → chunk → embed → store` with retries
+- **Observability** — Structured logs via structlog, health + usage endpoints
+- **Typed end to end** — Pydantic v2, SQLAlchemy 2 async, mypy strict on `src/`
+
+## Quick start
 
 ```bash
 # Clone and setup
@@ -32,7 +85,9 @@ uv run uvicorn documind.main:app --reload
 uv run celery -A documind.workers.celery_app worker --loglevel=info
 ```
 
-## API Endpoints
+Open http://localhost:8000/docs for the Swagger UI.
+
+## API
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
@@ -47,22 +102,43 @@ uv run celery -A documind.workers.celery_app worker --loglevel=info
 | `GET` | `/v1/usage` | Get usage stats |
 | `GET` | `/health` | Health check |
 
-## Key Features
+## Development
 
-- **Multi-tenant** — API key scoped collections with full data isolation
-- **Streaming responses** — Server-Sent Events for real-time Q&A
-- **Source citations** — Page-level references for every answer
-- **Rate limiting** — Redis-backed per-key limits with standard headers
-- **Async processing** — Celery pipeline: parse → chunk → embed → store
+```bash
+# Lint + format check + typecheck (same as CI)
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
 
-## Architecture
+# Tests
+uv run pytest -q
+```
+
+CI runs on every push and PR: lint, format check, mypy, and pytest against Postgres + Redis containers. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Project layout
 
 ```
-HTTP Request → Rate Limit → Auth → Router → Service → DB/LLM/Storage
-                                                  ↓
-Document Upload → Celery Task → PDF Parse → Chunk → Embed → pgvector
+src/documind/
+  api/         FastAPI routers
+  services/    Business logic (collections, documents, ask, usage)
+  workers/     Celery tasks (parse, chunk, embed, store)
+alembic/       Database migrations
+tests/         Pytest suite (mirrors src layout)
 ```
+
+## Roadmap
+
+- [ ] Hybrid search (BM25 + vector)
+- [ ] Per-collection reranker config
+- [ ] Metadata filtering on retrieval
+- [ ] Streaming ingestion progress over WebSocket
+- [ ] Evals harness (RAGAS-style)
 
 ## License
 
-MIT
+MIT — see [LICENSE](./LICENSE).
+
+---
+
+Built by [Prateek Aryan](https://github.com/prateekaryann) — [portfolio](https://prateekaryann.github.io/portfolio) · [linkedin](https://linkedin.com/in/prateek-aryan)
